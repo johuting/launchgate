@@ -1,4 +1,4 @@
-# security-scan — a pre-launch security gate as a Claude Code agent skill
+# LaunchGate — a pre-launch security scan as a Claude Code agent skill
 
 A safe, non-destructive security scan that an AI coding agent (or you) runs
 over any project **before it ships**. One command catches:
@@ -32,7 +32,7 @@ never get committed by accident.
 ## Use it as a Claude Code skill
 
 ```bash
-mkdir -p ~/.claude/skills/security-scan
+mkdir -p ~/.claude/skills/security-scan  # skill folder name stays security-scan
 cp SKILL.md scan.sh ~/.claude/skills/security-scan/
 chmod +x ~/.claude/skills/security-scan/scan.sh
 ```
