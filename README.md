@@ -1,4 +1,4 @@
-# LaunchGate — a pre-launch security scan as a Claude Code agent skill
+# LaunchGate — a pre-launch security scan as an agent skill (Claude Code and other coding agents)
 
 A safe, non-destructive security scan that an AI coding agent (or you) runs
 over any project **before it ships**. One command catches:
@@ -40,6 +40,20 @@ Update later with `git -C ~/.claude/skills/security-scan pull`.
 Then in any Claude Code session: ask for a security scan, or let the agent
 run it before a launch. The skill triggers on requests like "run a vuln scan",
 "check for leaked keys" or "audit dependencies".
+
+## Use it with other coding agents
+
+`SKILL.md` follows the open Agent Skills format, so agents that support skills
+(Codex, Copilot, Gemini CLI, Cursor and others) can load it too. Clone the repo
+into the skills folder your agent's docs name, keeping `SKILL.md` and `scan.sh`
+together.
+
+For any agent, with or without skill support, add one line to its instructions
+file (`AGENTS.md`, `CLAUDE.md`, `.cursorrules` and so on):
+
+```
+Before any release, run /path/to/launchgate/scan.sh on the project and report the findings, most serious first.
+```
 
 ## Use it standalone
 
