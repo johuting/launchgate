@@ -47,7 +47,8 @@ section "1. Secret scan"
 # Use gitleaks only inside a real git repo (fast, scans tracked files, skips node_modules).
 # Otherwise fall back to a grep with clean excludes (gitleaks --no-git scans node_modules = noise).
 if have gitleaks && git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
-  gitleaks detect --source "$ROOT" --no-banner --redact -r "$OUT_DIR/${PROJECT}-gitleaks-$TS.json" 2>>"$REPORT" \
+  gitleaks detect --source "$ROOT" --no-banner --no-color --log-level warn --redact \
+    -r "$OUT_DIR/${PROJECT}-gitleaks-$TS.json" 2>>"$REPORT" \
     && echo "gitleaks: no leaks found in tracked files" >> "$REPORT" \
     || echo "gitleaks: findings written to ~/.security-reports/${PROJECT}-gitleaks-$TS.json (review + ROTATE any key)" >> "$REPORT"
 else
@@ -56,10 +57,14 @@ else
   echo "_Grep secret scan (gitleaks unused: not a git repo, or not installed)._" >> "$REPORT"
   echo '```' >> "$REPORT"
   # High-signal secret VALUES only (not role names / config keys).
-  grep -rInE \
-    'eyJhbGciOiJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}|sk-ant-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|AKIA[0-9A-Z]{16}|re_[A-Za-z0-9]{20,}|sk\.eyJ[A-Za-z0-9._-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----' \
+  # Prints file:line plus the first 8 characters of each match; the rest is masked
+  # so the report itself never holds a usable secret.
+  grep -rInoE \
+    'eyJhbGciOiJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}|sk-ant-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|[sr]k_live_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|re_[A-Za-z0-9]{20,}|sk\.eyJ[A-Za-z0-9._-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----' \
     "${COMMON_EXCLUDES[@]}" . 2>/dev/null \
-    | grep -vE 'data:(font|application|image|text)/' | sed -E 's/(.{150}).*/\1…/' | head -100 >> "$REPORT" \
+    | sed -E 's/^([^:]+:[0-9]+:)(-----BEGIN[^-]*PRIVATE KEY-----)$/\1\2 [private key]/; t
+              s/^([^:]+:[0-9]+:)(.{8}).*/\1\2…[masked]/' \
+    | head -100 >> "$REPORT" \
     || echo "(no high-signal secret patterns matched)" >> "$REPORT"
   echo '```' >> "$REPORT"
   echo "_Note: .env files are expected to hold secrets — the concern is secrets committed to tracked source. Confirm .env* is gitignored._" >> "$REPORT"
@@ -139,10 +144,13 @@ if [ -z "$STAGING_URL" ]; then
   echo "_Skipped — no --staging URL given. This step is opt-in and staging-only._" >> "$REPORT"
 else
   case "$STAGING_URL" in
-    *prod*|*www.*|*.com/*|*.com)
+    *prod*|*live*)
       c_warn "Refusing: '$STAGING_URL' looks like production."
       echo "**Refused** — \`$STAGING_URL\` looks like production. Point this only at a disposable staging host." >> "$REPORT" ;;
-    *)
+    http://localhost*|http://127.0.0.1*|https://localhost*|https://127.0.0.1*|\
+    http*://staging.*|http*://staging-*|http*://stage.*|http*://dev.*|http*://dev-*|http*://test.*|\
+    http*://qa.*|http*://sandbox.*|http*://preview.*|http*://*.staging.*|http*://*-staging.*|\
+    http*://*.dev.*|http*://*.test/*|http*://*.test|http*://*.localhost*)
       if have docker; then
         c_info "Running OWASP ZAP baseline (passive crawl, no attack) against $STAGING_URL"
         echo '```' >> "$REPORT"
@@ -153,6 +161,9 @@ else
         c_warn "docker not available — ZAP baseline skipped"
         echo "_docker not available — ZAP baseline skipped._" >> "$REPORT"
       fi ;;
+    *)
+      c_warn "Refusing: '$STAGING_URL' is not clearly a staging host (use staging./dev./test./qa./preview. or localhost)."
+      echo "**Refused** — \`$STAGING_URL\` is not clearly a staging host. Use a host labelled staging, dev, test, qa, sandbox or preview, or localhost." >> "$REPORT" ;;
   esac
 fi
 

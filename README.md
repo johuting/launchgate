@@ -29,13 +29,13 @@ never get committed by accident.
   "treat any surfaced secret as live and rotate it" and "never call a codebase
   clean, say what the scanners did not surface."
 
-## Use it as a Claude Code skill
+## Install as a Claude Code skill (one command)
 
 ```bash
-mkdir -p ~/.claude/skills/security-scan  # skill folder name stays security-scan
-cp SKILL.md scan.sh ~/.claude/skills/security-scan/
-chmod +x ~/.claude/skills/security-scan/scan.sh
+git clone https://github.com/johuting/launchgate ~/.claude/skills/security-scan
 ```
+
+Update later with `git -C ~/.claude/skills/security-scan pull`.
 
 Then in any Claude Code session: ask for a security scan, or let the agent
 run it before a launch. The skill triggers on requests like "run a vuln scan",
@@ -50,7 +50,22 @@ run it before a launch. The skill triggers on requests like "run a vuln scan",
 ```
 
 `--staging` performs a non-attacking baseline crawl only, and must never be
-pointed at production.
+pointed at production. It runs only when the host is clearly non-production
+(`staging.`, `dev.`, `test.`, `qa.`, `sandbox.`, `preview.`, `*-staging.` or
+`localhost`) and refuses anything containing `prod` or `live`.
+
+## What a finding looks like
+
+With gitleaks installed, secrets are redacted in its JSON report. Without it,
+the built-in fallback prints the file, the line and the first 8 characters:
+
+```
+./app.js:1:ghp_G7cr…[masked]
+./app.js:2:-----BEGIN RSA PRIVATE KEY----- [private key]
+```
+
+The report never holds a usable secret. Treat anything it finds as live and
+rotate it; deleting the line is not enough once it has been committed.
 
 ## Scanners it orchestrates
 
